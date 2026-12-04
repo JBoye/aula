@@ -1,8 +1,10 @@
 from .const import DOMAIN
 import logging
 from datetime import datetime, timedelta
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers.entity import Entity
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant import config_entries, core
 from homeassistant.helpers import entity_platform
 
@@ -60,7 +62,12 @@ async def async_setup_entry(
     client = hass.data[DOMAIN]["client"]
 
     async def async_update_data():
-        await hass.async_add_executor_job(client.update_data)
+        try:
+            await hass.async_add_executor_job(client.update_data)
+        except ConfigEntryNotReady as err:
+            # e.g. the login server is unreachable: retry on the next update
+            # instead of logging it as an unexpected error.
+            raise UpdateFailed(str(err)) from err
 
     coordinator = DataUpdateCoordinator(
         hass,
@@ -199,6 +206,12 @@ class AulaSensor(Entity):
         # _LOGGER.debug("Dump of ugep_attr: "+str(self._client.ugep_attr))
         # _LOGGER.debug("Dump of ugepnext_attr: "+str(self._client.ugepnext_attr))
         if mu_opgaver:
+            attributes["mu_opgaver_data"] = self._client.mu_opgaver_data_attr.get(
+                str(self._child["id"]), []
+            )
+            attributes["mu_opgaver_next_data"] = self._client.mu_opgaver_next_data_attr.get(
+                str(self._child["id"]), []
+            )
             #
             try:
                 attributes["mu_opgaver"] = self._client.mu_opgaver_attr[
@@ -217,6 +230,15 @@ class AulaSensor(Entity):
                     + str(self._child["name"].split()[0])
                     + ". Perhaps not available yet."
                 )
+        # Skolemad (Pay4it widget 0118).
+        skolemad = self._client.skolemad_attr.get(self._child["name"].split()[0])
+        if skolemad is not None:
+            this_week = skolemad.get("this", {})
+            attributes["skolemad_today"] = this_week.get(
+                dt_util.now().strftime("%Y-%m-%d")
+            )
+            attributes["skolemad"] = this_week
+            attributes["skolemad_next"] = skolemad.get("next", {})
         if ugeplan:
             if "0062" in self._client.widgets:
                 try:
@@ -255,6 +277,10 @@ class AulaSensor(Entity):
                         attributes[attribute] = daily_info[attribute]
             attributes["profilePicture"] = profilePicture
             attributes["institutionProfileId"] = daily_info["institutionProfile"]["id"]
+        # Planned komme/gå for today and the coming days (list of dicts, one per date).
+        attributes["presence_templates"] = getattr(
+            self._client, "_presence_templates", {}
+        ).get(str(self._child["id"]), [])
         return attributes
 
     @property

@@ -16,15 +16,24 @@ https://github.com/scaarup/aula/issues
 
 DOMAIN = "aula"
 API = "https://www.aula.dk/api/v"
-API_VERSION = "24"
+API_VERSION = "25"
 MIN_UDDANNELSE_API = "https://api.minuddannelse.net/aula"
 MEEBOOK_API = "https://app.meebook.com/aulaapi"
 SYSTEMATIC_API = "https://systematic-momo.dk/api/aula"
 EASYIQ_API = "https://api.easyiqcloud.dk/api/aula"
 EASYIQ_SKOLEPORTAL_API = "https://skoleportal.easyiqcloud.dk"
+# Docendo ugeplan: unofficial, the same endpoint Docendo's Aula widget (0057) calls.
+# GET /weekplan?currentWeekNumber=YYYY-Www&userProfile=guardian
+# Headers: "authorization: Baerer <widget JWT>" (sic), "aulasessionuuid: <JWT sub>".
+# Response: data.weekPlans[] per class: {name, note (HTML), events[] (UTC times)}.
+DOCENDO_API = "https://app.docendo.dk/aula/v2"
+# Skolemad (Pay4it, Aula widget 0118): read-only lookup of school meal orders.
+SKOLEMAD_WIDGET = "0118"
+SKOLEMAD_API = "https://kkapi.pay4it.dk/V2/Wallet/AulaSchoolInfoV2"
 CONF_SCHOOLSCHEDULE = "schoolschedule"
 CONF_UGEPLAN = "ugeplan"
 CONF_MU_OPGAVER = "mu_opgaver"
+CONF_MEETINGS = "meetings"
 CONF_TEACHER_FULL_NAME = "teacher_full_name"  # Deprecated, kept for migration only
 CONF_TEACHER_NAME_DISPLAY = "teacher_name_display"
 TEACHER_NAME_INITIALS = "initials"
@@ -41,6 +50,15 @@ def resolve_teacher_name_display(data):
 
 
 CONF_SCHOOLSCHEDULE_EMOJI = "schoolschedule_emoji"
+
+# Meetings booked through Aula's time-slot picker (skole-hjem-samtaler,
+# forældresamtaler). Parents book them weeks ahead, so they are fetched further
+# ahead than the 14-day school schedule.
+MEETING_TYPES = ("school_home_meeting", "parental_meeting")
+MEETINGS_DAYS_AHEAD = 100
+MEETINGS_REFRESH_MINUTES = 30
+# Aula's calendar API answers 403 to any request spanning more than 50 days.
+CALENDAR_MAX_SPAN_DAYS = 50
 
 SUBJECT_EMOJIS = {
     "dansk": "📖",
@@ -94,3 +112,6 @@ AUTH_METHOD_TOKEN = "TOKEN"
 CONF_ACCESS_TOKEN = "access_token"
 CONF_REFRESH_TOKEN = "refresh_token"
 CONF_TOKEN_EXPIRES_AT = "token_expires_at"
+
+# Number of days ahead to fetch planned presence (komme/gå) for.
+PRESENCE_TEMPLATE_DAYS = 14
